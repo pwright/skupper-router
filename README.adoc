@@ -64,10 +64,10 @@ From the `skupper-router` directory:
 
 [source,shell script]
 ----
-$ mkdir my_build    # or directory of your choice.
-$ cd my_build
-$ cmake ..
-$ make
+mkdir build    # or directory of your choice.
+cd build
+cmake ..
+make
 ----
 
 === Running The Tests
