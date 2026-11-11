@@ -1,0 +1,1524 @@
+id: https://skupper.io/schema/router
+name: skupper-router
+title: Skupper Router Management Schema
+description: >-
+  LinkML schema for the Skupper Router (skrouterd) management model.
+  Defines configuration and operational entities for AMQP message routing,
+  TCP/HTTP bridging, TLS, policy, and logging.
+
+prefixes:
+  linkml: https://w3id.org/linkml/
+  skupper: https://skupper.io/schema/router/
+  io.skupper.router: https://skupper.io/schema/router/
+
+default_prefix: skupper
+default_range: string
+
+imports:
+  - linkml:types
+
+
+# ──────────────────────────────────────────────
+# Enumerations
+# ──────────────────────────────────────────────
+
+enums:
+
+  RouterMode:
+    description: Operating mode of the router.
+    permissible_values:
+      standalone:
+        description: Router operates as a single component without cooperating with other routers.
+      interior:
+        description: Router cooperates with other interior routers in an interconnected network.
+      edge:
+        description: Router connects to an interior router without causing network path recomputation.
+
+  DistributionType:
+    description: Message distribution strategy for an address.
+    permissible_values:
+      multicast:
+        description: One copy of each message delivered to all subscribers.
+      closest:
+        description: Messages delivered to only the closest subscriber.
+      balanced:
+        description: Messages delivered to one subscriber with load balanced across subscribers.
+      unavailable:
+        description: Address is unavailable; messages and link attaches will be rejected.
+
+  FullDistributionType:
+    description: Extended distribution types including operational modes.
+    permissible_values:
+      flood:
+        description: Messages delivered to all subscribers along all available paths (may cause duplicates).
+      multicast:
+        description: One copy of each message delivered to all subscribers.
+      closest:
+        description: Messages delivered to only the closest subscriber.
+      balanced:
+        description: Messages delivered to one subscriber with load balanced across subscribers.
+      linkBalanced:
+        description: For link-routing, link attaches balanced across destinations.
+      unavailable:
+        description: Address is unavailable; link attaches will be rejected.
+
+  ConnectionRole:
+    description: Role of an established connection.
+    permissible_values:
+      normal:
+        description: Used for AMQP clients doing normal message delivery.
+      inter-router:
+        description: Connection to another router in the network for inter-router discovery and routing.
+      route-container:
+        description: Router-container connection (e.g. router-broker).
+      edge:
+        description: Connection between an edge router and an interior router.
+      inter-edge:
+        description: Connection between edge routers.
+
+  SocketAddressFamily:
+    description: Internet Protocol version.
+    permissible_values:
+      IPv4:
+        description: Internet Protocol version 4.
+      IPv6:
+        description: Internet Protocol version 6.
+
+  StripAnnotations:
+    description: When to strip dispatch router-specific message annotations.
+    permissible_values:
+      in:
+        description: Strip on ingress only.
+      out:
+        description: Strip on egress only.
+      both:
+        description: Strip on both ingress and egress.
+      "no":
+        description: Do not strip annotations.
+
+  Direction:
+    description: Direction of a link or connection relative to the router.
+    permissible_values:
+      in:
+        description: Inbound to the router.
+      out:
+        description: Outbound from the router.
+
+  LinkType:
+    description: Type of AMQP link.
+    permissible_values:
+      endpoint:
+        description: Link to a normally connected endpoint.
+      router-control:
+        description: Link used for router control traffic.
+      inter-router:
+        description: Link to another router in the network.
+      inter-edge:
+        description: Link between edge routers.
+
+  AdminStatus:
+    description: Administrative status.
+    permissible_values:
+      enabled:
+        description: Entity is active.
+      disabled:
+        description: Entity is administratively disabled.
+      deleted:
+        description: Entity is marked for deletion.
+
+  OperStatus:
+    description: Operational status.
+    permissible_values:
+      up:
+        description: Service is active.
+      down:
+        description: Service is not active.
+      closing:
+        description: Connection is closing.
+
+  LinkOperStatus:
+    description: Operational status of a link.
+    permissible_values:
+      up:
+        description: Link is active.
+      down:
+        description: Link is not active.
+      quiescing:
+        description: Link is transitioning to idle state.
+      idle:
+        description: Link is attached but no deliveries are flowing.
+
+  AutoLinkOperStatus:
+    description: Operational status of an auto-link.
+    permissible_values:
+      inactive:
+        description: Remote container is not connected.
+      attaching:
+        description: Link is attaching to the remote node.
+      failed:
+        description: Link attach failed.
+      active:
+        description: Link is attached and operational.
+      quiescing:
+        description: Link is transitioning to idle state.
+      idle:
+        description: Link is attached but no deliveries are flowing.
+
+  HttpProtocolVersion:
+    description: HTTP protocol version.
+    permissible_values:
+      HTTP1:
+        description: HTTP/1.x protocol.
+      HTTP2:
+        description: HTTP/2 protocol.
+
+  HttpAggregation:
+    description: Response aggregation mode for multicast addresses.
+    permissible_values:
+      multipart:
+        description: Aggregate responses as multipart.
+      json:
+        description: Aggregate responses as JSON.
+
+  TcpEncapsulation:
+    description: TCP adaptor encapsulation mode.
+    permissible_values:
+      legacy:
+        description: Original chunked TCP adaptor encapsulation.
+      lite:
+        description: Raw/cut-through encapsulation.
+
+  LogModule:
+    description: Logging modules available in the router.
+    permissible_values:
+      ROUTER:
+        description: General router module.
+      ROUTER_CORE:
+        description: Router core module.
+      ROUTER_HELLO:
+        description: Router HELLO protocol module.
+      ROUTER_LS:
+        description: Router link state module.
+      ROUTER_MA:
+        description: Router mobile address module.
+      MESSAGE:
+        description: Message processing module.
+      SERVER:
+        description: Server module.
+      AGENT:
+        description: Management agent module.
+      CONTAINER:
+        description: Container module.
+      ERROR:
+        description: Error handling module.
+      POLICY:
+        description: Policy module.
+      HTTP:
+        description: HTTP module.
+      CONN_MGR:
+        description: Connection manager module.
+      PYTHON:
+        description: Python integration module.
+      PROTOCOL:
+        description: Protocol module.
+      TCP_ADAPTOR:
+        description: TCP adaptor module.
+      HTTP_ADAPTOR:
+        description: HTTP adaptor module.
+      FLOW_LOG:
+        description: Flow logging module.
+      ADDRESS_WATCH:
+        description: Address watch module.
+      DEFAULT:
+        description: Default settings for all modules.
+
+
+# ──────────────────────────────────────────────
+# Classes
+# ──────────────────────────────────────────────
+
+classes:
+
+  # ── Base types ──
+
+  Entity:
+    description: Base entity type for all router management entities.
+    abstract: true
+    attributes:
+      name:
+        description: Unique name optionally assigned by user.
+        range: string
+        identifier: true
+      identity:
+        description: Unique identity generated by the system.
+        range: string
+      type:
+        description: Management entity type.
+        range: string
+
+  ConfigurationEntity:
+    description: Base type for entities containing configuration information.
+    is_a: Entity
+    abstract: true
+
+  OperationalEntity:
+    description: Base type for entities containing current operational information.
+    is_a: Entity
+    abstract: true
+
+  # ── Router ──
+
+  Router:
+    description: >-
+      Tracks peer routers and computes routes to destinations. This entity is
+      mandatory — the router will not start without it.
+    is_a: ConfigurationEntity
+    attributes:
+      id:
+        description: >-
+          Router's unique identity. Must not contain whitespace or control characters.
+          If not specified, a random identity is assigned at startup.
+        range: string
+      mode:
+        description: Operating mode of the router.
+        range: RouterMode
+        ifabsent: string(standalone)
+      workerThreads:
+        description: >-
+          Number of threads created to process message traffic and other application work.
+        range: integer
+        ifabsent: int(4)
+      helloIntervalSeconds:
+        description: Interval in seconds between HELLO messages sent to neighbor routers.
+        range: integer
+        ifabsent: int(1)
+      helloMaxAgeSeconds:
+        description: Time in seconds after which a neighbor is declared lost if no HELLO is received.
+        range: integer
+        ifabsent: int(3)
+      raIntervalSeconds:
+        description: Interval in seconds between Router-Advertisements in a stable network.
+        range: integer
+        ifabsent: int(30)
+      raIntervalFluxSeconds:
+        description: Interval in seconds between Router-Advertisements during topology fluctuations.
+        range: integer
+        ifabsent: int(4)
+      remoteLsMaxAgeSeconds:
+        description: Time in seconds after which link state is declared stale if no RA is received.
+        range: integer
+        ifabsent: int(60)
+      defaultDistribution:
+        description: Default forwarding treatment for any address without a specified treatment.
+        range: DistributionType
+        ifabsent: string(balanced)
+      saslConfigDir:
+        description: Absolute path to the SASL configuration file.
+        range: string
+      saslConfigName:
+        description: Name of the SASL configuration (this string + '.conf' is the config filename).
+        range: string
+        ifabsent: string(skrouterd)
+      debugDumpFile:
+        description: Absolute path for the debug dump file.
+        range: string
+      timestampsInUTC:
+        description: Use UTC time rather than localtime in logs.
+        range: boolean
+      timestampFormat:
+        description: Format string to use for timestamps in logs.
+        range: string
+      metadata:
+        description: Optional metadata text to describe or label this router for external tools.
+        range: string
+      dataConnectionCount:
+        description: >-
+          Number of parallel data connections between routers for streaming data.
+          Applies only to interior routers.
+        range: string
+        ifabsent: string(auto)
+      # Operational counters (read-only)
+      version:
+        description: Software version.
+        range: string
+        readonly: Operational counter populated by the router at runtime.
+      hostName:
+        description: Hostname of the machine on which the router is running.
+        range: string
+        readonly: Operational counter populated by the router at runtime.
+      addrCount:
+        description: Number of addresses known to the router.
+        range: integer
+        readonly: Operational counter populated by the router at runtime.
+      linkCount:
+        description: Number of links attached to the router node.
+        range: integer
+        readonly: Operational counter populated by the router at runtime.
+      blockedLinkCount:
+        description: Number of links flagged as blocked (zero credit for more than 10 seconds).
+        range: integer
+        readonly: Operational counter populated by the router at runtime.
+      nodeCount:
+        description: Number of known peer router nodes.
+        range: integer
+        readonly: Operational counter populated by the router at runtime.
+      autoLinkCount:
+        description: Number of auto links attached to the router node.
+        range: integer
+        readonly: Operational counter populated by the router at runtime.
+      connectionCount:
+        description: Number of open connections to the router node.
+        range: integer
+        readonly: Operational counter populated by the router at runtime.
+      tcpConnectionCount:
+        description: Number of open TCP connections at this router node.
+        range: integer
+        readonly: Operational counter populated by the router at runtime.
+      presettledDeliveries:
+        description: Number of presettled deliveries handled by the router.
+        range: integer
+        readonly: Operational counter populated by the router at runtime.
+      droppedPresettledDeliveries:
+        description: Number of presettled deliveries dropped by the router.
+        range: integer
+        readonly: Operational counter populated by the router at runtime.
+      acceptedDeliveries:
+        description: Number of deliveries whose state was set to ACCEPTED.
+        range: integer
+        readonly: Operational counter populated by the router at runtime.
+      rejectedDeliveries:
+        description: Number of deliveries whose state was set to REJECTED.
+        range: integer
+        readonly: Operational counter populated by the router at runtime.
+      releasedDeliveries:
+        description: Number of deliveries whose state was set to RELEASED.
+        range: integer
+        readonly: Operational counter populated by the router at runtime.
+      modifiedDeliveries:
+        description: Number of deliveries whose state was set to MODIFIED.
+        range: integer
+        readonly: Operational counter populated by the router at runtime.
+      deliveriesDelayed1Sec:
+        description: Number of settled deliveries held for 1 to 10 seconds.
+        range: integer
+        readonly: Operational counter populated by the router at runtime.
+      deliveriesDelayed10Sec:
+        description: Number of settled deliveries held for more than 10 seconds.
+        range: integer
+        readonly: Operational counter populated by the router at runtime.
+      deliveriesStuck:
+        description: Number of unsettled deliveries held for more than 10 seconds.
+        range: integer
+        readonly: Operational counter populated by the router at runtime.
+      deliveriesIngress:
+        description: Number of deliveries from directly attached senders.
+        range: integer
+        readonly: Operational counter populated by the router at runtime.
+      deliveriesEgress:
+        description: Number of deliveries to directly attached receivers.
+        range: integer
+        readonly: Operational counter populated by the router at runtime.
+      deliveriesTransit:
+        description: Number of deliveries forwarded to another router.
+        range: integer
+        readonly: Operational counter populated by the router at runtime.
+      deliveriesIngressRouteContainer:
+        description: Number of deliveries received from route-container connections.
+        range: integer
+        readonly: Operational counter populated by the router at runtime.
+      deliveriesEgressRouteContainer:
+        description: Number of deliveries sent to route-container connections.
+        range: integer
+        readonly: Operational counter populated by the router at runtime.
+      uptimeSeconds:
+        description: Seconds since the router was started.
+        range: integer
+        readonly: Operational counter populated by the router at runtime.
+      memoryUsage:
+        description: Current virtual memory (VmSize) in use by the router process in bytes.
+        range: integer
+        readonly: Operational counter populated by the router at runtime.
+      residentMemoryUsage:
+        description: Current resident set size (RSS) in bytes.
+        range: integer
+        readonly: Operational counter populated by the router at runtime.
+
+  # ── SSL/TLS ──
+
+  SslProfile:
+    description: TLS/SSL configuration for connections.
+    is_a: ConfigurationEntity
+    attributes:
+      ciphers:
+        description: >-
+          Enabled ciphers in OpenSSL format to harden the SSL cipher suite.
+        range: string
+      protocols:
+        description: >-
+          Space-separated list of TLS protocols (e.g. "TLSv1.1 TLSv1.2").
+        range: string
+      caCertFile:
+        description: Absolute path to the file containing trusted CA certificates.
+        range: string
+      certFile:
+        description: Absolute path to the PEM-formatted public certificate file.
+        range: string
+      privateKeyFile:
+        description: Absolute path to the PEM-formatted private key file.
+        range: string
+      password:
+        description: >-
+          Password to unlock the certificate key. Supports env:<var>, file:<path>,
+          pass:<password>, or literal:<password> formats.
+        range: string
+      uidFormat:
+        description: >-
+          Combination of x509 field codes to build a unique client certificate owner identifier.
+          Allowed codes: c (country), s (state), l (locality), o (org), u (org unit),
+          n (common name), 1 (sha1), 2 (sha256), 5 (sha512).
+        range: string
+      uidNameMappingFile:
+        description: Absolute path to the UID-to-display-name mapping file.
+        range: string
+
+  # ── Listener ──
+
+  Listener:
+    description: Listens for incoming AMQP connections to the router.
+    is_a: ConfigurationEntity
+    attributes:
+      host:
+        description: >-
+          Host name, IPv4/IPv6 literal, or empty string (all local addresses).
+        range: string
+        ifabsent: string()
+      port:
+        description: Port number or symbolic service name. Use '0' for ephemeral port assignment.
+        range: string
+        ifabsent: string(amqp)
+      socketAddressFamily:
+        description: Protocol family; auto-determined from address if not specified.
+        range: SocketAddressFamily
+      role:
+        description: Role of connections established through this listener.
+        range: ConnectionRole
+        ifabsent: string(normal)
+      cost:
+        description: >-
+          Cost metric for inter-router connections. Higher values represent higher costs.
+          Minimum and default is 1.
+        range: integer
+        ifabsent: int(1)
+      sslProfile:
+        description: Name of the sslProfile to use for TLS.
+        range: string
+      saslMechanisms:
+        description: Space-separated list of accepted SASL authentication mechanisms.
+        range: string
+      authenticatePeer:
+        description: Require the peer's identity to be authenticated.
+        range: boolean
+        ifabsent: boolean(false)
+      requireEncryption:
+        description: Require the connection to the peer to be encrypted.
+        range: boolean
+        ifabsent: boolean(false)
+      requireSsl:
+        description: Require the use of SSL or TLS on the connection.
+        range: boolean
+        ifabsent: boolean(false)
+      maxFrameSize:
+        description: Maximum frame size in octets for connection-open negotiation.
+        range: integer
+        ifabsent: int(16384)
+      maxSessions:
+        description: Maximum number of simultaneously active sessions on the connection.
+        range: integer
+        ifabsent: int(32768)
+      maxSessionFrames:
+        description: >-
+          Session incoming window in transfer frames. Product of maxFrameSize and
+          maxSessionFrames must not exceed 2^31-1.
+        range: integer
+      idleTimeoutSeconds:
+        description: Idle timeout in seconds before connection is closed.
+        range: integer
+        ifabsent: int(16)
+      initialHandshakeTimeoutSeconds:
+        description: >-
+          Timeout in seconds for the initial handshake. Zero disables this timeout.
+        range: integer
+        ifabsent: int(0)
+      stripAnnotations:
+        description: When to strip dispatch router-specific annotations.
+        range: StripAnnotations
+        ifabsent: string(both)
+      linkCapacity:
+        description: Capacity of links in terms of in-flight message deliveries.
+        range: integer
+      failoverUrls:
+        description: Comma-separated list of failover URLs for connected clients.
+        range: string
+      healthz:
+        description: Provide HTTP liveness test at /healthz.
+        range: boolean
+        ifabsent: boolean(true)
+      metrics:
+        description: Export Prometheus metrics at /metrics.
+        range: boolean
+        ifabsent: boolean(true)
+      websockets:
+        description: Enable WebSocket access on HTTP-enabled listeners.
+        range: boolean
+        ifabsent: boolean(true)
+      http:
+        description: Accept HTTP connections that can upgrade to AMQP over WebSocket.
+        range: boolean
+        ifabsent: boolean(false)
+      httpRootDir:
+        description: Absolute path to a directory for serving static HTML files.
+        range: string
+      messageLoggingComponents:
+        description: >-
+          Comma-separated list of message components to log. Use 'all' for everything
+          or 'none' to disable.
+        range: string
+        ifabsent: string(none)
+      policyVhost:
+        description: Virtual host name to index to a specific access policy.
+        range: string
+      openProperties:
+        description: JSON map of connection properties sent to the peer on connection open.
+        range: string
+
+  # ── Connector ──
+
+  Connector:
+    description: Establishes an outgoing connection from the router.
+    is_a: ConfigurationEntity
+    attributes:
+      host:
+        description: IP address (IPv4/IPv6 literal) or host name.
+        range: string
+        ifabsent: string(127.0.0.1)
+      port:
+        description: Port number or symbolic service name.
+        range: string
+        ifabsent: string(amqp)
+      socketAddressFamily:
+        description: Protocol family; auto-determined from address if not specified.
+        range: SocketAddressFamily
+      role:
+        description: Role of the established connection.
+        range: ConnectionRole
+        ifabsent: string(normal)
+      cost:
+        description: Cost metric for inter-router connections.
+        range: integer
+        ifabsent: int(1)
+      sslProfile:
+        description: Name of the sslProfile to use for TLS.
+        range: string
+      saslMechanisms:
+        description: Space-separated list of accepted SASL authentication mechanisms.
+        range: string
+      allowRedirect:
+        description: Allow the peer to redirect this connection to another address.
+        range: boolean
+        ifabsent: boolean(true)
+      maxFrameSize:
+        description: Maximum frame size in octets for connection-open negotiation.
+        range: integer
+        ifabsent: int(16384)
+      maxSessions:
+        description: Maximum number of simultaneously active sessions.
+        range: integer
+        ifabsent: int(32768)
+      maxSessionFrames:
+        description: >-
+          Session incoming window in transfer frames. Product of maxFrameSize and
+          maxSessionFrames must not exceed 2^31-1.
+        range: integer
+      idleTimeoutSeconds:
+        description: Idle timeout in seconds before connection is closed.
+        range: integer
+        ifabsent: int(16)
+      stripAnnotations:
+        description: When to strip dispatch router-specific annotations.
+        range: StripAnnotations
+        ifabsent: string(both)
+      linkCapacity:
+        description: Capacity of links in terms of in-flight message deliveries.
+        range: integer
+      verifyHostname:
+        description: Verify that the peer's certificate hostname matches the connection target.
+        range: boolean
+        ifabsent: boolean(true)
+      saslUsername:
+        description: Username for SASL authentication to the peer.
+        range: string
+      saslPassword:
+        description: >-
+          Password for SASL authentication. Supports env:<var>, file:<path>,
+          pass:<password> formats.
+        range: string
+      messageLoggingComponents:
+        description: Comma-separated list of message components to log.
+        range: string
+        ifabsent: string(none)
+      policyVhost:
+        description: Policy vhost name for restricting remote container access.
+        range: string
+      openProperties:
+        description: JSON map of connection properties sent to the peer.
+        range: string
+      # Operational (read-only)
+      failoverUrls:
+        description: Comma-separated list of failover URLs (read-only).
+        range: string
+        readonly: Populated by the router at runtime.
+      connectionStatus:
+        description: Connection status — CONNECTING, SUCCESS, or FAILED (read-only).
+        range: string
+        readonly: Populated by the router at runtime.
+      connectionMsg:
+        description: Connection status message (read-only).
+        range: string
+        readonly: Populated by the router at runtime.
+
+  # ── Address ──
+
+  Address:
+    description: >-
+      Address configuration controlling distribution and routing treatment
+      for a message address-space.
+    is_a: ConfigurationEntity
+    attributes:
+      prefix:
+        description: Address prefix for the configured settings. Cannot be used with pattern.
+        range: string
+      pattern:
+        description: >-
+          Wildcarded pattern for address matching using tokens separated by '/'.
+          Supports * (single token) and # (zero or more tokens). Cannot be used with prefix.
+        range: string
+      distribution:
+        description: Message distribution treatment for this address.
+        range: DistributionType
+        ifabsent: string(balanced)
+      priority:
+        description: Priority assigned to messages sent to this address that lack intrinsic priority.
+        range: integer
+
+  # ── AutoLink ──
+
+  AutoLink:
+    description: >-
+      Auto-link configuration. Auto-links are links whose lifecycle is managed by the router.
+    is_a: ConfigurationEntity
+    attributes:
+      address:
+        description: Address of the provisioned object.
+        range: string
+        required: true
+      direction:
+        description: Direction of the link (in = into router, out = out of router).
+        range: Direction
+        required: true
+      containerId:
+        description: >-
+          ContainerID for the target container. Only one of containerId or
+          connection should be specified.
+        range: string
+      connection:
+        description: >-
+          Name from a connector or listener. Only one of containerId or
+          connection should be specified.
+        range: string
+      externalAddress:
+        description: Alternate address of the node on the remote container.
+        range: string
+      # Operational (read-only)
+      linkRef:
+        description: Reference to the router link if the link exists (read-only).
+        range: string
+        readonly: Populated by the router at runtime.
+      operStatus:
+        description: Operational status of this auto-link (read-only).
+        range: AutoLinkOperStatus
+        readonly: Populated by the router at runtime.
+      lastError:
+        description: Error description from the last attach failure (read-only).
+        range: string
+        readonly: Populated by the router at runtime.
+
+  # ── HTTP Bridge ──
+
+  HttpListener:
+    description: Ingress HTTP bridge listener.
+    is_a: ConfigurationEntity
+    attributes:
+      host:
+        description: Host name, IPv4/IPv6 literal, or empty string.
+        range: string
+        ifabsent: string(0.0.0.0)
+      port:
+        description: Port number or symbolic service name.
+        range: string
+        required: true
+      address:
+        description: Router address for this HTTP bridge.
+        range: string
+        required: true
+      backlog:
+        description: >-
+          TCP listen backlog. Zero lets the OS choose the upper limit.
+        range: integer
+        ifabsent: int(0)
+      siteId:
+        description: Identifier for where the request is handled.
+        range: string
+      sslProfile:
+        description: Name of the sslProfile for TLS.
+        range: string
+      authenticatePeer:
+        description: Require peer identity authentication.
+        range: boolean
+        ifabsent: boolean(false)
+      protocolVersion:
+        description: HTTP protocol version supported by this listener.
+        range: HttpProtocolVersion
+        ifabsent: string(HTTP1)
+      aggregation:
+        description: Response aggregation mode for multicast addresses.
+        range: HttpAggregation
+      eventChannel:
+        description: Enable restricted event mode (no responses, POST only).
+        range: boolean
+      # Operational (read-only)
+      operStatus:
+        description: Operational status of this HTTP listener (read-only).
+        range: OperStatus
+        readonly: Populated by the router at runtime.
+
+  HttpConnector:
+    description: Egress HTTP bridge connector.
+    is_a: ConfigurationEntity
+    attributes:
+      host:
+        description: IP address (IPv4/IPv6 literal) or host name.
+        range: string
+        ifabsent: string(127.0.0.1)
+      port:
+        description: Port number or symbolic service name.
+        range: string
+        required: true
+      address:
+        description: Router address for this HTTP bridge.
+        range: string
+        required: true
+      siteId:
+        description: Identifier for where the request originates.
+        range: string
+      sslProfile:
+        description: Name of the sslProfile for TLS.
+        range: string
+      protocolVersion:
+        description: HTTP protocol version supported by this connector.
+        range: HttpProtocolVersion
+        ifabsent: string(HTTP1)
+      aggregation:
+        description: Response aggregation mode for multicast addresses.
+        range: HttpAggregation
+      eventChannel:
+        description: Enable restricted event mode.
+        range: boolean
+      verifyHostname:
+        description: Verify that the peer's certificate hostname matches.
+        range: boolean
+        ifabsent: boolean(true)
+      hostOverride:
+        description: Override the Host header value sent to the server.
+        range: string
+
+  # ── TCP Bridge ──
+
+  TcpListener:
+    description: Ingress TCP bridge listener.
+    is_a: ConfigurationEntity
+    attributes:
+      host:
+        description: Host name, IPv4/IPv6 literal, or empty string.
+        range: string
+        ifabsent: string(0.0.0.0)
+      port:
+        description: Port number or symbolic service name.
+        range: string
+        required: true
+      address:
+        description: Router address for this TCP bridge.
+        range: string
+        required: true
+      backlog:
+        description: TCP listen backlog. Zero lets the OS choose the upper limit.
+        range: integer
+        ifabsent: int(0)
+      siteId:
+        description: Identifier for where the connection is handled.
+        range: string
+      sslProfile:
+        description: Name of the sslProfile for TLS.
+        range: string
+      authenticatePeer:
+        description: Require peer identity authentication.
+        range: boolean
+        ifabsent: boolean(false)
+      encapsulation:
+        description: TCP adaptor encapsulation mode.
+        range: TcpEncapsulation
+        ifabsent: string(legacy)
+      # Operational (read-only)
+      connectionsOpened:
+        description: Number of connections opened (read-only).
+        range: integer
+        readonly: Operational counter populated by the router at runtime.
+      connectionsClosed:
+        description: Number of connections closed (read-only).
+        range: integer
+        readonly: Operational counter populated by the router at runtime.
+      bytesIn:
+        description: Bytes sent from clients to servers (read-only).
+        range: integer
+        readonly: Operational counter populated by the router at runtime.
+      bytesOut:
+        description: Bytes sent from servers to clients (read-only).
+        range: integer
+        readonly: Operational counter populated by the router at runtime.
+      operStatus:
+        description: Operational status (read-only).
+        range: OperStatus
+        readonly: Populated by the router at runtime.
+
+  TcpConnector:
+    description: Egress TCP bridge connector.
+    is_a: ConfigurationEntity
+    attributes:
+      host:
+        description: IP address (IPv4/IPv6 literal) or host name.
+        range: string
+        required: true
+      port:
+        description: Port number or symbolic service name.
+        range: string
+        required: true
+      address:
+        description: Router address for this TCP bridge.
+        range: string
+        required: true
+      siteId:
+        description: Identifier for where the connection originates.
+        range: string
+      sslProfile:
+        description: Name of the sslProfile for TLS.
+        range: string
+      verifyHostname:
+        description: Verify that the peer's certificate hostname matches.
+        range: boolean
+        ifabsent: boolean(true)
+      encapsulation:
+        description: TCP adaptor encapsulation mode.
+        range: TcpEncapsulation
+        ifabsent: string(legacy)
+      # Operational (read-only)
+      connectionsOpened:
+        description: Number of connections opened (read-only).
+        range: integer
+        readonly: Operational counter populated by the router at runtime.
+      connectionsClosed:
+        description: Number of connections closed (read-only).
+        range: integer
+        readonly: Operational counter populated by the router at runtime.
+      bytesIn:
+        description: Bytes sent from servers to clients (read-only).
+        range: integer
+        readonly: Operational counter populated by the router at runtime.
+      bytesOut:
+        description: Bytes sent from clients to servers (read-only).
+        range: integer
+        readonly: Operational counter populated by the router at runtime.
+
+  # ── Logging ──
+
+  Log:
+    description: Logging configuration for a particular module.
+    is_a: ConfigurationEntity
+    attributes:
+      module:
+        description: Logging module to configure. DEFAULT applies to all modules.
+        range: LogModule
+        required: true
+      enable:
+        description: >-
+          Comma-separated list of log levels. Levels: debug, info, warning, error, critical.
+          A trailing '+' enables that level and above (e.g. "warning+"). Use "none" to disable.
+        range: string
+      includeTimestamp:
+        description: Include timestamp in log messages.
+        range: boolean
+      includeSource:
+        description: Include source file and line number in log messages.
+        range: boolean
+      outputFile:
+        description: >-
+          Log output destination: 'stderr', 'stdout', 'syslog', or a file path.
+        range: string
+
+  # ── Policy ──
+
+  Policy:
+    description: Global connection limits and policy enforcement configuration.
+    is_a: ConfigurationEntity
+    attributes:
+      maxConnections:
+        description: Maximum concurrent client connections allowed.
+        range: integer
+        ifabsent: int(65535)
+      maxMessageSize:
+        description: >-
+          Maximum size in bytes of AMQP message transfers. Zero disables this limit.
+        range: integer
+        ifabsent: int(0)
+      enableVhostPolicy:
+        description: Enable enforcement of vhost policy connection denials and resource limits.
+        range: boolean
+        ifabsent: boolean(false)
+      enableVhostNamePatterns:
+        description: >-
+          Treat vhost hostnames as match patterns rather than literal strings.
+        range: boolean
+        ifabsent: boolean(false)
+      policyDir:
+        description: Absolute path to directory containing vhost policy JSON files.
+        range: string
+      defaultVhost:
+        description: >-
+          Name of the default vhost policy applied when no specific vhost matches.
+        range: string
+        ifabsent: string($default)
+      # Operational (read-only)
+      connectionsProcessed:
+        description: Total connections processed (read-only).
+        range: integer
+        readonly: Operational counter populated by the router at runtime.
+      connectionsDenied:
+        description: Total connections denied (read-only).
+        range: integer
+        readonly: Operational counter populated by the router at runtime.
+      connectionsCurrent:
+        description: Current open connections (read-only).
+        range: integer
+        readonly: Operational counter populated by the router at runtime.
+      linksDenied:
+        description: Sum of all vhost sender and receiver denials (read-only).
+        range: integer
+        readonly: Operational counter populated by the router at runtime.
+      maxMessageSizeDenied:
+        description: Number of transfers denied due to message size (read-only).
+        range: integer
+        readonly: Operational counter populated by the router at runtime.
+      totalDenials:
+        description: Total connection, link, and transfer denials (read-only).
+        range: integer
+        readonly: Operational counter populated by the router at runtime.
+
+  Vhost:
+    description: >-
+      AMQP virtual host policy defining users, user groups, allowed remote hosts,
+      and AMQP restrictions.
+    is_a: ConfigurationEntity
+    attributes:
+      hostname:
+        description: Hostname of the vhost. Policy is applied to connections directed here.
+        range: string
+        required: true
+      aliases:
+        description: >-
+          Comma- or space-separated list of alternate hostnames sharing this vhost configuration.
+        range: string
+      maxConnections:
+        description: Maximum concurrent client connections for this vhost.
+        range: integer
+        ifabsent: int(65535)
+      maxMessageSize:
+        description: Maximum AMQP message transfer size in bytes. Zero disables.
+        range: integer
+      maxConnectionsPerUser:
+        description: Maximum concurrent connections per user.
+        range: integer
+        ifabsent: int(65535)
+      maxConnectionsPerHost:
+        description: Maximum concurrent connections per remote host.
+        range: integer
+        ifabsent: int(65535)
+      allowUnknownUser:
+        description: >-
+          Allow users not in any defined user group. Unknown users get '$default' group settings.
+        range: boolean
+        ifabsent: boolean(false)
+      groups:
+        description: Map of user group names to VhostUserGroupSettings.
+        range: VhostUserGroupSettings
+        multivalued: true
+        inlined_as_list: true
+
+  VhostUserGroupSettings:
+    description: >-
+      Policy settings for a group of users connecting to a vhost.
+    is_a: ConfigurationEntity
+    attributes:
+      users:
+        description: Comma-separated list of authenticated users in this group.
+        range: string
+        required: true
+      remoteHosts:
+        description: >-
+          Comma-separated list of allowed remote hosts. Use '*' for all hosts.
+          Leave blank to deny all.
+        range: string
+        required: true
+      maxConnectionsPerUser:
+        description: Override vhost maxConnectionsPerUser for this group.
+        range: integer
+      maxConnectionsPerHost:
+        description: Override vhost maxConnectionsPerHost for this group.
+        range: integer
+      maxMessageSize:
+        description: Override maximum message size for this group. Zero disables.
+        range: integer
+      maxFrameSize:
+        description: Largest frame in bytes; non-zero overrides listener settings.
+        range: integer
+      maxSessionWindow:
+        description: Incoming capacity for AMQP sessions in octets.
+        range: integer
+      maxSessions:
+        description: Maximum sessions on a connection; non-zero overrides listener settings.
+        range: integer
+      maxSenders:
+        description: Maximum sending links. Zero disables all sender links.
+        range: integer
+        ifabsent: int(2147483647)
+      maxReceivers:
+        description: Maximum receiving links. Zero disables all receiver links.
+        range: integer
+        ifabsent: int(2147483647)
+      allowDynamicSource:
+        description: Allow creation of dynamic receiving links.
+        range: boolean
+        ifabsent: boolean(false)
+      allowAnonymousSender:
+        description: Allow sending links without a target address.
+        range: boolean
+        ifabsent: boolean(false)
+      allowUserIdProxy:
+        description: Allow sending messages with a user ID different from the authenticated name.
+        range: boolean
+        ifabsent: boolean(false)
+      allowAdminStatusUpdate:
+        description: Allow updating the admin status of other connections.
+        range: boolean
+        ifabsent: boolean(true)
+      sources:
+        description: >-
+          Comma/space-separated source addresses for receiving. Supports ${user} substitution
+          and trailing '*' wildcard. Mutually exclusive with sourcePattern.
+        range: string
+      targets:
+        description: >-
+          Comma/space-separated target addresses for sending. Supports ${user} substitution
+          and trailing '*' wildcard. Mutually exclusive with targetPattern.
+        range: string
+      sourcePattern:
+        description: >-
+          Wildcarded pattern for source address matching using '/' tokens with * and #.
+          Mutually exclusive with sources.
+        range: string
+      targetPattern:
+        description: >-
+          Wildcarded pattern for target address matching using '/' tokens with * and #.
+          Mutually exclusive with targets.
+        range: string
+
+  # ── Operational entities (read-only at runtime) ──
+
+  RouterLink:
+    description: Link to another AMQP endpoint (router node, client, or other AMQP process).
+    is_a: OperationalEntity
+    attributes:
+      adminStatus:
+        description: Administrative status of the link.
+        range: AdminStatus
+        ifabsent: string(enabled)
+      operStatus:
+        description: Operational status of the link.
+        range: LinkOperStatus
+      linkName:
+        description: Name assigned to the link in the AMQP Attach.
+        range: string
+      linkType:
+        description: Type of link.
+        range: LinkType
+      linkDir:
+        description: Direction of delivery flow over the link.
+        range: Direction
+      owningAddr:
+        description: Address assigned to this link during attach.
+        range: string
+      capacity:
+        description: Link capacity in deliveries.
+        range: integer
+      peer:
+        description: Identifier of the paired link for attach-routed links.
+        range: string
+      undeliveredCount:
+        description: Number of undelivered messages pending.
+        range: integer
+      unsettledCount:
+        description: Number of unsettled deliveries awaiting settlement.
+        range: integer
+      deliveryCount:
+        description: Total deliveries that have traversed this link.
+        range: integer
+      presettledCount:
+        description: Total pre-settled deliveries.
+        range: integer
+      droppedPresettledCount:
+        description: Total dropped pre-settled deliveries.
+        range: integer
+      acceptedCount:
+        description: Total accepted deliveries.
+        range: integer
+      rejectedCount:
+        description: Total rejected deliveries.
+        range: integer
+      releasedCount:
+        description: Total released deliveries.
+        range: integer
+      modifiedCount:
+        description: Total modified deliveries.
+        range: integer
+      deliveriesDelayed1Sec:
+        description: Settled deliveries held for 1 to 10 seconds.
+        range: integer
+      deliveriesDelayed10Sec:
+        description: Settled deliveries held for more than 10 seconds.
+        range: integer
+      deliveriesStuck:
+        description: Unsettled deliveries held for more than 10 seconds.
+        range: integer
+      creditAvailable:
+        description: Credits available on this link.
+        range: integer
+      zeroCreditSeconds:
+        description: Seconds the link's credit has remained zero.
+        range: integer
+      settleRate:
+        description: Average settlement rate in deliveries-per-second (egress links only).
+        range: integer
+      priority:
+        description: Message priority being handled (inter-router links).
+        range: integer
+
+  RouterAddress:
+    description: AMQP address managed by the router.
+    is_a: OperationalEntity
+    attributes:
+      distribution:
+        description: Forwarding treatment for the address.
+        range: FullDistributionType
+      inProcess:
+        description: Number of in-process subscribers for this address.
+        range: integer
+      subscriberCount:
+        description: Number of local subscribers attached to this router.
+        range: integer
+      remoteCount:
+        description: Number of remote routers with subscribers to this address.
+        range: integer
+      containerCount:
+        description: Number of attached containers serving this route address.
+        range: integer
+      deliveriesIngress:
+        description: Deliveries that entered the router network on this router.
+        range: integer
+      deliveriesEgress:
+        description: Deliveries that exited the router network on this router.
+        range: integer
+      deliveriesTransit:
+        description: Deliveries that transited this router to another router.
+        range: integer
+      deliveriesToContainer:
+        description: Deliveries given to in-process subscribers.
+        range: integer
+      deliveriesFromContainer:
+        description: Deliveries originated from in-process entities.
+        range: integer
+      deliveriesIngressRouteContainer:
+        description: Deliveries received from route-container addresses.
+        range: integer
+      deliveriesEgressRouteContainer:
+        description: Deliveries sent to route-container addresses.
+        range: integer
+      key:
+        description: Internal unique key to identify the address on this router.
+        range: string
+      trackedDeliveries:
+        description: Transit deliveries being tracked for balanced distribution.
+        range: integer
+      priority:
+        description: Message priority being handled by this address.
+        range: integer
+      watch:
+        description: Whether an address-watch is monitoring this address.
+        range: boolean
+
+  RouterNode:
+    description: Remote router node connected to this router.
+    is_a: OperationalEntity
+    attributes:
+      id:
+        description: Remote node identifier.
+        range: string
+      protocolVersion:
+        description: Router-protocol version supported by the node.
+        range: integer
+      instance:
+        description: Remote node boot number.
+        range: integer
+      nextHop:
+        description: Neighbour ID of next hop to the remote node.
+        range: string
+      address:
+        description: Address of the remote node.
+        range: string
+      cost:
+        description: Reachability cost.
+        range: integer
+      lastTopoChange:
+        description: Timestamp of the most recent topology change for this node.
+        range: integer
+      index:
+        description: Index number used in statistics histograms.
+        range: integer
+
+  Connection:
+    description: Connection to the router's AMQP container.
+    is_a: OperationalEntity
+    attributes:
+      adminStatus:
+        description: >-
+          Set to enabled when up. Set to deleted to terminate the connection.
+          Inter-router connections cannot be deleted.
+        range: AdminStatus
+        ifabsent: string(enabled)
+      operStatus:
+        description: Operational status of the connection.
+        range: OperStatus
+      protocol:
+        description: Protocol adaptor handling this connection.
+        range: string
+      container:
+        description: Container for this connection.
+        range: string
+      opened:
+        description: Whether the AMQP OPEN has completed.
+        range: boolean
+      host:
+        description: IP address and port in addr:port format.
+        range: string
+      dir:
+        description: Direction of connection establishment.
+        range: Direction
+      role:
+        description: Connection role.
+        range: string
+      meshId:
+        description: >-
+          Identifier of the connected edge-mesh (edge connections on interior routers).
+        range: string
+      isAuthenticated:
+        description: Whether the connection user's identity is authentic.
+        range: boolean
+      isEncrypted:
+        description: Whether the connection content is encrypted.
+        range: boolean
+      enableProtocolTrace:
+        description: Enable protocol-level AMQP frame trace logging for this connection.
+        range: boolean
+        ifabsent: boolean(false)
+      sasl:
+        description: SASL mechanism used for authentication.
+        range: string
+      user:
+        description: Identity of the authenticated user.
+        range: string
+      ssl:
+        description: Whether SSL/TLS is in effect.
+        range: boolean
+      sslProto:
+        description: SSL protocol name.
+        range: string
+      sslCipher:
+        description: SSL cipher name.
+        range: string
+      sslSsf:
+        description: SSL strength factor.
+        range: integer
+      uptimeSeconds:
+        description: Seconds since the connection was created.
+        range: integer
+      lastDlvSeconds:
+        description: Seconds since the last delivery was sent on this connection.
+        range: integer
+
+  TcpConnection:
+    description: TCP connection to/from the router's container.
+    is_a: OperationalEntity
+    attributes:
+      address:
+        description: Router address over which the TCP connection is forwarded.
+        range: string
+      host:
+        description: IP address and port in addr:port format.
+        range: string
+      direction:
+        description: Direction of connection establishment.
+        range: Direction
+      bytesIn:
+        description: Bytes sent from client to server.
+        range: integer
+      bytesOut:
+        description: Bytes sent from server to client.
+        range: integer
+      uptimeSeconds:
+        description: Seconds since the connection was created.
+        range: integer
+      lastInSeconds:
+        description: Seconds since last client-to-server delivery.
+        range: integer
+      lastOutSeconds:
+        description: Seconds since last server-to-client delivery.
+        range: integer
+
+  HttpRequestInfo:
+    description: Statistics for requests to/from httpListener and httpConnector instances.
+    is_a: OperationalEntity
+    attributes:
+      address:
+        description: Router address over which the request was forwarded.
+        range: string
+      host:
+        description: IP address and port of the peer in addr:port format.
+        range: string
+      site:
+        description: Site identifier of the router handling or originating the request.
+        range: string
+      direction:
+        description: Direction of connection establishment.
+        range: Direction
+      requests:
+        description: Cumulative number of requests made.
+        range: integer
+      bytesIn:
+        description: Cumulative bytes sent in requests.
+        range: integer
+      bytesOut:
+        description: Cumulative bytes sent in responses.
+        range: integer
+      maxLatency:
+        description: Maximum latency seen for any request on this instance.
+        range: integer
+
+  LogStats:
+    description: Histogram of severity-level events on a given log.
+    is_a: OperationalEntity
+    attributes:
+      debugCount:
+        description: Number of debug-level events.
+        range: integer
+      infoCount:
+        description: Number of info-level events.
+        range: integer
+      warningCount:
+        description: Number of warning-level events.
+        range: integer
+      errorCount:
+        description: Number of error-level events.
+        range: integer
+      criticalCount:
+        description: Number of critical-level events.
+        range: integer
+
+  VhostStats:
+    description: Virtual host connection and access statistics.
+    is_a: OperationalEntity
+    attributes:
+      hostname:
+        description: The vhost name.
+        range: string
+      connectionsApproved:
+        description: Number of approved connections.
+        range: integer
+      connectionsDenied:
+        description: Number of denied connections.
+        range: integer
+      connectionsCurrent:
+        description: Current open connections.
+        range: integer
+      sessionDenied:
+        description: Number of denied sessions.
+        range: integer
+      senderDenied:
+        description: Number of denied sender links.
+        range: integer
+      receiverDenied:
+        description: Number of denied receiver links.
+        range: integer
+      maxMessageSizeDenied:
+        description: Number of denied transfers due to message size.
+        range: integer
+
+  Allocator:
+    description: Memory allocation pool statistics.
+    is_a: OperationalEntity
+    attributes:
+      typeName:
+        description: Allocator type name.
+        range: string
+      typeSize:
+        description: Size of the allocated type.
+        range: integer
+      transferBatchSize:
+        description: Number of items transferred per batch.
+        range: integer
+      localFreeListMax:
+        description: Maximum items on the local free list.
+        range: integer
+      globalFreeListMax:
+        description: Maximum items on the global free list.
+        range: integer
+      totalAllocFromHeap:
+        description: Total allocations from heap.
+        range: integer
+      totalFreeToHeap:
+        description: Total frees back to heap.
+        range: integer
+      heldByThreads:
+        description: Items currently held by threads.
+        range: integer
+      batchesRebalancedToThreads:
+        description: Batches rebalanced to threads.
+        range: integer
+      batchesRebalancedToGlobal:
+        description: Batches rebalanced to the global pool.
+        range: integer
